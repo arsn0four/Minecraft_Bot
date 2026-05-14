@@ -1,0 +1,8 @@
+{
+  "host": "play.minebloodmc.fun",
+  "port": 25565,
+  "username": "KEBO",
+  "version": false,
+  "reconnectDelay": 10000,
+  "antiAfkInterval": 30000
+}

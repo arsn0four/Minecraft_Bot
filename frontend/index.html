@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SMPKeeper — Bot Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet" />
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    /* Minecraft Theme Variables */
+    :root {
+      --mc-bg: url('https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.16.5/assets/minecraft/textures/block/dirt.png');
+      --mc-stone: url('https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.16.5/assets/minecraft/textures/block/stone.png');
+      --mc-planks: url('https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.16.5/assets/minecraft/textures/block/oak_planks.png');
+      --btn-bg: #c6c6c6;
+      --btn-border-top: #ffffff;
+      --btn-border-left: #ffffff;
+      --btn-border-bottom: #555555;
+      --btn-border-right: #555555;
+      --btn-hover: #7ba2cf;
+      --btn-text: #333333;
+      --btn-text-shadow: #ffffff;
+      
+      --text-main: #ffffff;
+      --text-shadow: 2px 2px 0px #3f3f3f;
+      --text-yellow: #ffff55;
+      --text-red: #ff5555;
+      --text-green: #55ff55;
+      --text-gray: #aaaaaa;
+      --font-mc: 'VT323', monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background-image: var(--mc-bg);
+      background-size: 64px 64px;
+      background-attachment: fixed;
+      image-rendering: pixelated;
+      color: var(--text-main);
+      font-family: var(--font-mc);
+      font-size: 20px;
+      line-height: 1.4;
+      overflow-x: hidden;
+    }
+
+    /* Typography */
+    h1, h2, h3, span, div, button, input, label {
+      font-family: var(--font-mc);
+      text-shadow: var(--text-shadow);
+    }
+
+    /* ── LOGIN OVERLAY ── */
+    #loginOverlay {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(0, 0, 0, 0.85);
+      background-image: var(--mc-bg);
+      background-size: 64px 64px;
+      background-blend-mode: overlay;
+      z-index: 10000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .login-box {
+      background-image: var(--mc-stone);
+      background-size: 64px 64px;
+      border: 4px solid #000;
+      box-shadow: inset 4px 4px 0 rgba(255,255,255,0.4), inset -4px -4px 0 rgba(0,0,0,0.6);
+      padding: 30px;
+      width: 400px;
+      max-width: 90%;
+      text-align: center;
+      image-rendering: pixelated;
+    }
+
+    .login-box h1 {
+      color: var(--text-yellow);
+      font-size: 32px;
+      margin-bottom: 20px;
+      text-transform: uppercase;
+    }
+
+    .mc-input {
+      width: 100%;
+      background: #000;
+      border: 2px solid #a0a0a0;
+      border-right-color: #ffffff;
+      border-bottom-color: #ffffff;
+      color: #ffffff;
+      padding: 10px;
+      font-size: 20px;
+      margin-bottom: 15px;
+      outline: none;
+    }
+
+    .mc-input:focus {
+      border-color: var(--text-yellow);
+    }
+
+    .mc-btn {
+      background: var(--btn-bg);
+      border: 4px solid;
+      border-top-color: var(--btn-border-top);
+      border-left-color: var(--btn-border-left);
+      border-bottom-color: var(--btn-border-bottom);
+      border-right-color: var(--btn-border-right);
+      color: var(--btn-text);
+      text-shadow: 2px 2px 0px var(--btn-text-shadow);
+      padding: 10px 16px;
+      font-size: 20px;
+      cursor: pointer;
+      text-transform: uppercase;
+      transition: background 0.1s;
+    }
+
+    .mc-btn:hover {
+      background: var(--btn-hover);
+      color: #ffffff;
+      text-shadow: 2px 2px 0px #3f3f3f;
+    }
+
+    .mc-btn:active {
+      border-top-color: var(--btn-border-bottom);
+      border-left-color: var(--btn-border-right);
+      border-bottom-color: var(--btn-border-top);
+      border-right-color: var(--btn-border-left);
+    }
+
+    .login-box .mc-btn {
+      width: 100%;
+    }
+
+    .login-error {
+      color: var(--text-red);
+      margin-top: 10px;
+      min-height: 24px;
+    }
+
+    /* ── DASHBOARD SHELL ── */
+    #dashboardShell {
+      display: none;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    /* ── HEADER ── */
+    header {
+      background-image: var(--mc-stone);
+      background-size: 64px 64px;
+      border: 4px solid #000;
+      box-shadow: inset 4px 4px 0 rgba(255,255,255,0.4), inset -4px -4px 0 rgba(0,0,0,0.6);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 15px 25px;
+      margin-bottom: 24px;
+    }
+
+    .logo h1 {
+      color: var(--text-yellow);
+      font-size: 36px;
+    }
+    .logo span {
+      color: var(--text-gray);
+      font-size: 18px;
+    }
+
+    .header-conn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 22px;
+    }
+
+    .dot {
+      width: 16px; height: 16px;
+      border: 2px solid #000;
+    }
+    .dot.online  { background: var(--text-green); }
+    .dot.offline { background: var(--text-red); }
+    .dot.reconnecting { background: var(--text-yellow); animation: pulse 1s infinite; }
+
+    @keyframes pulse { 0%,100%{ opacity:1 } 50%{ opacity:0.4 } }
+
+    /* ── GRID ── */
+    .grid {
+      display: grid;
+      gap: 20px;
+      grid-template-columns: 1fr 1fr;
+      grid-template-areas:
+        "status  controls"
+        "config  config"
+        "logs    logs";
+    }
+
+    @media(max-width:800px){
+      .grid {
+        grid-template-columns: 1fr;
+        grid-template-areas:
+          "status"
+          "controls"
+          "config"
+          "logs";
+      }
+    }
+
+    /* ── CARD ── */
+    .card {
+      background-image: var(--mc-stone);
+      background-size: 64px 64px;
+      border: 4px solid #000;
+      box-shadow: inset 4px 4px 0 rgba(255,255,255,0.4), inset -4px -4px 0 rgba(0,0,0,0.6);
+      padding: 15px;
+    }
+
+    .card-header {
+      border-bottom: 4px solid #000;
+      padding-bottom: 10px;
+      margin-bottom: 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .card-header .label {
+      font-size: 24px;
+      color: #ffffff;
+      text-transform: uppercase;
+    }
+
+    /* ── STATUS CARD ── */
+    .status-card { grid-area: status; }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+    }
+
+    .stat {
+      background: rgba(0,0,0,0.5);
+      border: 2px solid #000;
+      padding: 10px;
+    }
+
+    .stat .key { color: var(--text-gray); }
+    .stat .val { font-size: 24px; }
+    .stat .val.green  { color: var(--text-green); }
+    .stat .val.amber  { color: var(--text-yellow); }
+    .stat .val.red    { color: var(--text-red); }
+
+    .uptime-bar {
+      margin-top: 15px;
+      background: #000;
+      border: 2px solid #555;
+      height: 16px;
+      width: 100%;
+    }
+    .uptime-fill {
+      height: 100%;
+      background: var(--text-green);
+      width: 0%;
+      transition: width 1s;
+    }
+
+    /* ── CONTROLS CARD ── */
+    .controls-card { grid-area: controls; }
+
+    .controls-group {
+      margin-bottom: 20px;
+    }
+    .controls-group-title {
+      color: var(--text-yellow);
+      margin-bottom: 10px;
+      text-transform: uppercase;
+    }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .btn-grid .mc-btn {
+      width: 100%;
+    }
+
+    /* ── CONFIG CARD ── */
+    .config-card { grid-area: config; }
+
+    .config-form {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 15px;
+    }
+
+    @media(max-width:800px) {
+      .config-form { grid-template-columns: 1fr; }
+    }
+
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field.wide { grid-column: span 2; }
+    
+    .config-footer {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      margin-top: 20px;
+      padding-top: 15px;
+      border-top: 4px solid #000;
+    }
+
+    /* ── LOGS CARD ── */
+    .logs-card { grid-area: logs; }
+
+    .logs-toolbar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 15px;
+    }
+    
+    .logs-toolbar .mc-btn {
+      flex: 1;
+      padding: 10px 5px; /* slightly smaller horizontal padding to ensure fit */
+    }
+
+    .log-box {
+      background: #000;
+      border: 4px solid #555;
+      height: 300px;
+      overflow-y: auto;
+      padding: 10px;
+      font-family: monospace; /* Keep logs readable */
+      font-size: 16px;
+      margin-bottom: 10px;
+    }
+
+    .chat-bar {
+      display: flex;
+      gap: 10px;
+    }
+    
+    .chat-bar input {
+      flex: 1;
+      margin-bottom: 0;
+      width: auto;
+    }
+    
+    .chat-bar .mc-btn {
+      padding-left: 20px;
+      padding-right: 20px;
+    }
+
+    .log-box::-webkit-scrollbar { width: 12px; }
+    .log-box::-webkit-scrollbar-track { background: #000; border-left: 2px solid #555;}
+    .log-box::-webkit-scrollbar-thumb { background: #aaaaaa; border: 2px solid #555;}
+
+    .log-entry { margin-bottom: 4px; }
+    .log-entry.hidden { display: none; }
+
+    .log-time { color: var(--text-gray); }
+    .log-level.INFO       { color: #55ffff; }
+    .log-level.WARNING    { color: var(--text-yellow); }
+    .log-level.ERROR      { color: var(--text-red); }
+    .log-level.CONNECTION { color: var(--text-green); }
+
+    /* ── TOAST ── */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background-image: var(--mc-stone);
+      border: 4px solid #000;
+      box-shadow: inset 4px 4px 0 rgba(255,255,255,0.4), inset -4px -4px 0 rgba(0,0,0,0.6);
+      padding: 15px 20px;
+      color: #fff;
+      z-index: 1000;
+      opacity: 0;
+      transform: translateY(20px);
+      transition: all 0.3s;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: none; }
+  </style>
+</head>
+<body>
+
+<!-- LOGIN OVERLAY -->
+<div id="loginOverlay">
+  <div class="login-box">
+    <h1>Login</h1>
+    <input type="text" id="loginUser" class="mc-input" placeholder="Username" />
+    <input type="password" id="loginPass" class="mc-input" placeholder="Password" />
+    <button class="mc-btn" onclick="attemptLogin()">Connect</button>
+    <div class="login-error" id="loginError"></div>
+  </div>
+</div>
+
+<!-- MAIN DASHBOARD -->
+<div id="dashboardShell">
+  <header>
+    <div class="logo">
+      <h1>SMPKeeper</h1>
+      <span>AFK Bot Dashboard</span>
+    </div>
+    <div class="header-conn">
+      <div class="dot" id="headerDot"></div>
+      <span id="headerStatus">Connecting...</span>
+    </div>
+  </header>
+
+  <div class="grid">
+
+    <!-- STATUS -->
+    <div class="card status-card">
+      <div class="card-header">
+        <span class="label">Status</span>
+        <span id="uptimeTag" style="color:var(--text-gray)">—</span>
+      </div>
+      <div class="stat-grid">
+        <div class="stat">
+          <div class="key">State</div>
+          <div class="val" id="statState">—</div>
+        </div>
+        <div class="stat">
+          <div class="key">Ping</div>
+          <div class="val" id="statPing">—</div>
+        </div>
+        <div class="stat">
+          <div class="key">Server</div>
+          <div class="val" id="statServer">—</div>
+        </div>
+        <div class="stat">
+          <div class="key">Username</div>
+          <div class="val" id="statUsername">—</div>
+        </div>
+      </div>
+      <div class="uptime-bar"><div class="uptime-fill" id="uptimeFill"></div></div>
+    </div>
+
+    <!-- CONTROLS -->
+    <div class="card controls-card">
+      <div class="card-header">
+        <span class="label">Controls</span>
+      </div>
+      
+      <div class="controls-group">
+        <div class="controls-group-title">System</div>
+        <div class="btn-grid">
+          <button class="mc-btn" onclick="control('start')">Start Bot</button>
+          <button class="mc-btn" onclick="control('stop')">Stop Bot</button>
+          <button class="mc-btn" style="grid-column: span 2;" onclick="control('restart')">Restart Bot</button>
+        </div>
+      </div>
+
+      <div class="controls-group">
+        <div class="controls-group-title">Manual Actions</div>
+        <div class="btn-grid">
+          <button class="mc-btn" onclick="doAction('sit')">Sit</button>
+          <button class="mc-btn" onclick="doAction('stand')">Stand</button>
+          <button class="mc-btn" onclick="doAction('jump')">Jump</button>
+          <button class="mc-btn" onclick="doAction('swing')">Swing</button>
+          <button class="mc-btn" style="grid-column: span 2;" onclick="doAction('drop')">Drop Item</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONFIG -->
+    <div class="card config-card">
+      <div class="card-header">
+        <span class="label">Configuration</span>
+      </div>
+      <div class="config-form">
+        <div class="field wide">
+          <label>Server IP / Hostname</label>
+          <input type="text" id="cfgHost" class="mc-input" placeholder="play.example.com" />
+        </div>
+        <div class="field">
+          <label>Port</label>
+          <input type="number" id="cfgPort" class="mc-input" placeholder="25565" />
+        </div>
+        <div class="field">
+          <label>Username</label>
+          <input type="text" id="cfgUsername" class="mc-input" placeholder="AFK_Bot" />
+        </div>
+        <div class="field">
+          <label>MC Version</label>
+          <input type="text" id="cfgVersion" class="mc-input" placeholder="Auto" />
+        </div>
+        <div class="field">
+          <label>Reconnect (ms)</label>
+          <input type="number" id="cfgReconnectDelay" class="mc-input" placeholder="10000" />
+        </div>
+        <div class="field">
+          <label>Anti-AFK (ms)</label>
+          <input type="number" id="cfgAntiAfk" class="mc-input" placeholder="30000" />
+        </div>
+      </div>
+      <div class="config-footer">
+        <button class="mc-btn" onclick="saveConfig()">Save Config</button>
+        <span id="saveMsg" style="color:var(--text-yellow)"></span>
+      </div>
+    </div>
+
+    <!-- LOGS -->
+    <div class="card logs-card">
+      <div class="card-header">
+        <span class="label">Live Logs</span>
+        <span id="logCount" style="color:var(--text-gray)">0 entries</span>
+      </div>
+      <div class="logs-toolbar">
+        <button class="mc-btn" onclick="setFilter('ALL')">ALL</button>
+        <button class="mc-btn" onclick="setFilter('INFO')">INFO</button>
+        <button class="mc-btn" onclick="setFilter('WARNING')">WARN</button>
+        <button class="mc-btn" onclick="setFilter('ERROR')">ERR</button>
+        <button class="mc-btn" onclick="clearLogs()">CLEAR</button>
+      </div>
+      <div class="log-box" id="logBox">
+        <div id="logEmpty" style="color:var(--text-gray);text-align:center;padding:20px;">Waiting for logs...</div>
+      </div>
+      <div class="chat-bar">
+        <input type="text" id="chatInput" class="mc-input" placeholder="/spawn or hello!" onkeypress="if(event.key === 'Enter') sendChat()" />
+        <button class="mc-btn" onclick="sendChat()">Send</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  let socket = null;
+  let logs = [];
+  let activeFilter = 'ALL';
+  let statusData = {};
+
+  // ── AUTH CHECK ──
+  async function checkAuth() {
+    try {
+      const res = await fetch('/api/auth/status');
+      const data = await res.json();
+      if (data.authenticated) {
+        showDashboard();
+      }
+    } catch(e) { console.error('Auth check failed'); }
+  }
+  
+  async function attemptLogin() {
+    const user = document.getElementById('loginUser').value;
+    const pass = document.getElementById('loginPass').value;
+    const err = document.getElementById('loginError');
+    err.textContent = 'Authenticating...';
+
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: user, password: pass })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showDashboard();
+      } else {
+        err.textContent = 'Access Denied: Invalid credentials';
+      }
+    } catch(e) {
+      err.textContent = 'Server connection failed';
+    }
+  }
+
+  function showDashboard() {
+    document.getElementById('loginOverlay').style.display = 'none';
+    document.getElementById('dashboardShell').style.display = 'block';
+    initApp();
+  }
+
+  // ── APP INIT ──
+  function initApp() {
+    socket = io();
+    
+    socket.on('connect', () => updateHeaderConn(true));
+    socket.on('disconnect', () => updateHeaderConn(false));
+
+    socket.on('status', (data) => {
+      statusData = data;
+      renderStatus(data);
+    });
+
+    socket.on('log', (entry) => {
+      logs.push(entry);
+      appendLogEntry(entry);
+      updateLogCount();
+    });
+
+    loadConfig();
+
+    setInterval(async () => {
+      try {
+        const r = await fetch('/api/bot/status');
+        if (r.status === 401) { window.location.reload(); }
+        const d = await r.json();
+        renderStatus(d);
+      } catch(_) {}
+    }, 6000);
+  }
+
+  // ── Status rendering ──
+  function renderStatus(d) {
+    const dot = document.getElementById('headerDot');
+    const hs  = document.getElementById('headerStatus');
+    const state = document.getElementById('statState');
+
+    dot.className = 'dot';
+    if (d.online) {
+      dot.classList.add('online');
+      hs.textContent = 'Online';
+      state.textContent = 'ONLINE';
+      state.className = 'val green';
+    } else if (d.reconnecting) {
+      dot.classList.add('reconnecting');
+      hs.textContent = 'Reconnecting';
+      state.textContent = 'RECONN';
+      state.className = 'val amber';
+    } else {
+      dot.classList.add('offline');
+      hs.textContent = 'Offline';
+      state.textContent = 'OFFLINE';
+      state.className = 'val red';
+    }
+
+    document.getElementById('statPing').textContent = d.ping != null ? `${d.ping}ms` : '—';
+    document.getElementById('statServer').textContent = d.server || '—';
+    document.getElementById('statUsername').textContent = d.username || '—';
+
+    if (d.online && d.uptime > 0) {
+      document.getElementById('uptimeTag').textContent = formatUptime(d.uptime);
+      const pct = Math.min((d.uptime / 3600) * 100, 100);
+      document.getElementById('uptimeFill').style.width = pct + '%';
+    } else {
+      document.getElementById('uptimeTag').textContent = '—';
+      document.getElementById('uptimeFill').style.width = '0%';
+    }
+  }
+
+  function formatUptime(s) {
+    if (s < 60) return `${s}s`;
+    if (s < 3600) return `${Math.floor(s/60)}m ${s%60}s`;
+    return `${Math.floor(s/3600)}h ${Math.floor((s%3600)/60)}m`;
+  }
+
+  function updateHeaderConn(connected) {
+    if (!connected) {
+      document.getElementById('headerDot').className = 'dot offline';
+      document.getElementById('headerStatus').textContent = 'Disconnected';
+    }
+  }
+
+  // ── Controls ──
+  async function control(action) {
+    try {
+      const r = await fetch(`/api/bot/${action}`, { method: 'POST' });
+      const d = await r.json();
+      showToast(d.message || action);
+    } catch(e) {
+      showToast('Request failed');
+    }
+  }
+
+  async function doAction(actionName) {
+    try {
+      const r = await fetch('/api/bot/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: actionName })
+      });
+      const d = await r.json();
+      showToast(d.message);
+    } catch(e) {
+      showToast('Action failed');
+    }
+  }
+
+  async function sendChat() {
+    const input = document.getElementById('chatInput');
+    const msg = input.value.trim();
+    if (!msg) return;
+    
+    try {
+      const r = await fetch('/api/bot/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: msg })
+      });
+      const d = await r.json();
+      if (d.success) {
+        input.value = '';
+      } else {
+        showToast(d.message);
+      }
+    } catch(e) {
+      showToast('Failed to send message');
+    }
+  }
+
+  // ── Config ──
+  async function loadConfig() {
+    try {
+      const r = await fetch('/api/config');
+      const cfg = await r.json();
+      document.getElementById('cfgHost').value         = cfg.host || '';
+      document.getElementById('cfgPort').value         = cfg.port || 25565;
+      document.getElementById('cfgUsername').value     = cfg.username || '';
+      document.getElementById('cfgVersion').value      = cfg.version || '';
+      document.getElementById('cfgReconnectDelay').value = cfg.reconnectDelay || 10000;
+      document.getElementById('cfgAntiAfk').value      = cfg.antiAfkInterval || 30000;
+    } catch(e) {}
+  }
+
+  async function saveConfig() {
+    const payload = {
+      host:             document.getElementById('cfgHost').value.trim(),
+      port:             parseInt(document.getElementById('cfgPort').value) || 25565,
+      username:         document.getElementById('cfgUsername').value.trim(),
+      version:          document.getElementById('cfgVersion').value.trim() || false,
+      reconnectDelay:   parseInt(document.getElementById('cfgReconnectDelay').value) || 10000,
+      antiAfkInterval:  parseInt(document.getElementById('cfgAntiAfk').value) || 30000
+    };
+
+    const msg = document.getElementById('saveMsg');
+    msg.textContent = 'Saving...';
+    try {
+      const r = await fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const d = await r.json();
+      msg.textContent = d.message || 'Saved';
+      setTimeout(() => msg.textContent = '', 3000);
+    } catch(e) {
+      msg.textContent = 'Save failed';
+    }
+  }
+
+  // ── Logs ──
+  function appendLogEntry(entry) {
+    const box = document.getElementById('logBox');
+    const empty = document.getElementById('logEmpty');
+    if (empty) empty.style.display = 'none';
+
+    const div = document.createElement('div');
+    div.className = 'log-entry';
+    div.dataset.level = entry.level;
+
+    if (activeFilter !== 'ALL' && entry.level !== activeFilter) {
+      div.classList.add('hidden');
+    }
+
+    div.innerHTML = `
+      <span class="log-time">[${entry.time.slice(11)}]</span>
+      <span class="log-level ${entry.level}">[${entry.level}]</span>
+      <span class="log-msg">${escHtml(entry.message)}</span>
+    `;
+
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function setFilter(level) {
+    activeFilter = level;
+    document.querySelectorAll('.log-entry').forEach(el => {
+      el.classList.toggle('hidden', level !== 'ALL' && el.dataset.level !== level);
+    });
+  }
+
+  function clearLogs() {
+    logs = [];
+    const box = document.getElementById('logBox');
+    box.innerHTML = '<div id="logEmpty" style="color:var(--text-gray);text-align:center;padding:20px;">Logs cleared.</div>';
+    updateLogCount();
+  }
+
+  function updateLogCount() {
+    document.getElementById('logCount').textContent = `${logs.length} entries`;
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  // ── Toast ──
+  let toastTimer;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+  }
+
+  // Run initial auth check
+  checkAuth();
+
+</script>
+</body>
+</html>
